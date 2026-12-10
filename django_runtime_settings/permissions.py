@@ -13,7 +13,7 @@ PermissionFunc = Callable[[HttpRequest, str], bool]
 
 
 def default_permission(request: HttpRequest, action: str) -> bool:
-    """Padrão: usuário staff; ``view`` exige ``view_setting``, ``change`` exige ``change_setting``."""
+    """Padrão: usuário staff; ``view`` exige ``view_setting``; ``change`` e ``reveal`` exigem ``change_setting``."""
     user: Any = getattr(request, "user", None)
     if user is None or not user.is_authenticated or not user.is_staff:
         return False

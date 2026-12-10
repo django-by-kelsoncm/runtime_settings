@@ -20,6 +20,26 @@ def _scalar_type(schema: dict[str, Any] | None) -> str | None:
     return t if isinstance(t, str) and t in _SCALARS else None
 
 
+class RevealablePasswordInput(forms.PasswordInput):
+    """Campo de senha com o valor atual e um botão que mostra ou oculta o texto."""
+
+    template_name = "django_runtime_settings/widgets/revealable_password.html"
+
+    def __init__(self, attrs: dict[str, Any] | None = None) -> None:
+        super().__init__(attrs, render_value=True)
+
+
+def _secret_field(mode: str, schema: dict[str, Any], label: str, help_text: str) -> forms.Field:
+    if mode == "reveal":
+        widget: forms.Widget = RevealablePasswordInput()
+    else:
+        widget = forms.PasswordInput(render_value=False, attrs={"autocomplete": "new-password"})
+        help_text = " ".join(filter(None, [help_text, "Valor oculto: deixe em branco para manter o atual."]))
+    return forms.CharField(
+        required=False, max_length=schema.get("maxLength"), strip=False, widget=widget, label=label, help_text=help_text
+    )
+
+
 def _scalar_field(schema: dict[str, Any], label: str, help_text: str = "") -> forms.Field:
     t = schema["type"]
     kwargs: dict[str, Any] = {"label": label, "help_text": help_text}
@@ -78,6 +98,12 @@ class RuntimeSettingsForm(forms.Form):
                     self.fields[name] = field
                     self.initial[name] = item.value.get(sub)
                     names.append(name)
+            elif item.definition.secret is not None:
+                self.fields[item.key] = _secret_field(
+                    item.definition.secret, item.definition.schema or {}, item.key, item.definition.description
+                )
+                self.initial[item.key] = item.value if item.definition.secret == "reveal" else ""
+                names.append(item.key)
             elif scalar is not None:
                 self.fields[item.key] = _scalar_field(
                     item.definition.schema or {}, item.key, item.definition.description
@@ -107,6 +133,8 @@ class RuntimeSettingsForm(forms.Form):
                 if item.key not in cleaned:
                     continue
                 value = cleaned[item.key]
+                if item.definition.secret == "write_only" and value == "":
+                    continue  # em branco mantém o segredo atual
             try:
                 item.definition.validate(value)
             except ValidationError as exc:

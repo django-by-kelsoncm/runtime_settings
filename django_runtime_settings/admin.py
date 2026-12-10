@@ -52,7 +52,7 @@ class SettingAdmin(admin.ModelAdmin):  # type: ignore[type-arg]
                 return HttpResponseRedirect(request.path)
         else:
             form = RuntimeSettingsForm()
-        groups: dict[str, list[dict[str, Any]]] = {}
+        groups: dict[str, list[dict[str, Any]]] = {}  # segredos aparecem mascarados (ver o template)
         for item, names in form.layout:
             groups.setdefault(item.definition.group or "", []).append(
                 {"item": item, "fields": [form[n] for n in names]}

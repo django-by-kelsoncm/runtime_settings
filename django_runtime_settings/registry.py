@@ -26,6 +26,9 @@ _PY_TYPES: dict[type, str] = {
 
 Validator = Callable[[Any], None]
 
+SECRET_MODES = ("reveal", "write_only")
+"""Modos de segredo: ``reveal`` pode ser revelado (e a revelação fica no histórico); ``write_only`` nunca."""
+
 
 @dataclass(frozen=True)
 class SettingDef:
@@ -38,6 +41,11 @@ class SettingDef:
     schema: dict[str, Any] | None = None
     validators: tuple[Validator, ...] = field(default_factory=tuple)
     env: str | None = None
+    secret: str | None = None
+
+    @property
+    def is_secret(self) -> bool:
+        return self.secret is not None
 
     def validate(self, value: Any) -> None:
         """Valida pelo schema e depois pelos validadores Python."""
@@ -68,7 +76,7 @@ class SettingDef:
 def _build(key: str, spec: Any) -> SettingDef:
     if not isinstance(spec, dict) or "default" not in spec:
         raise ImproperlyConfigured(f"RUNTIME_SETTINGS[{key!r}] precisa ser um dict com a chave 'default'.")
-    unknown = set(spec) - {"default", "description", "group", "schema", "type", "validators", "env"}
+    unknown = set(spec) - {"default", "description", "group", "schema", "type", "validators", "env", "secret"}
     if unknown:
         raise ImproperlyConfigured(f"RUNTIME_SETTINGS[{key!r}]: opções desconhecidas {sorted(unknown)}.")
     schema = spec.get("schema")
@@ -89,6 +97,12 @@ def _build(key: str, spec: Any) -> SettingDef:
     validators: list[Validator] = []
     for v in spec.get("validators", ()):
         validators.append(import_string(v) if isinstance(v, str) else v)
+    secret = spec.get("secret")
+    if secret is not None:
+        if secret not in SECRET_MODES:
+            raise ImproperlyConfigured(f"RUNTIME_SETTINGS[{key!r}]: 'secret' deve ser um de {list(SECRET_MODES)}.")
+        if (schema or {}).get("type") != "string":
+            raise ImproperlyConfigured(f"RUNTIME_SETTINGS[{key!r}]: 'secret' só vale para configurações do tipo str.")
     env = spec.get("env")
     if env is True:
         env = key
@@ -100,6 +114,7 @@ def _build(key: str, spec: Any) -> SettingDef:
         schema=schema,
         validators=tuple(validators),
         env=env or None,
+        secret=secret,
     )
 
 

@@ -31,6 +31,12 @@ class Command(BaseCommand):
         p_hist.add_argument("key", nargs="?")
         p_hist.add_argument("--limit", type=int, default=20)
 
+    @staticmethod
+    def _show(item: Any) -> str:
+        if item.definition.is_secret:
+            return "******" if item.value not in (None, "") else '""'
+        return json.dumps(item.value, ensure_ascii=False)
+
     def _user(self, username: str | None) -> Any:
         if not username:
             return None
@@ -45,8 +51,10 @@ class Command(BaseCommand):
         try:
             if action == "list":
                 for item in config.all():
-                    self.stdout.write(f"{item.key} [{item.source}] = {json.dumps(item.value, ensure_ascii=False)}")
+                    self.stdout.write(f"{item.key} [{item.source}] = {self._show(item)}")
             elif action == "get":
+                if config.resolve(opts["key"]).definition.secret == "write_only":
+                    raise CommandError(f"{opts['key']} é somente escrita: não pode ser lida.")
                 self.stdout.write(json.dumps(config.get(opts["key"]), ensure_ascii=False, indent=2))
             elif action == "set":
                 try:
@@ -54,12 +62,10 @@ class Command(BaseCommand):
                 except json.JSONDecodeError:
                     value = opts["value"]
                 item = config.set(opts["key"], value, user=self._user(opts["user"]), reason=opts["reason"])
-                self.stdout.write(self.style.SUCCESS(f"{item.key} = {json.dumps(item.value, ensure_ascii=False)}"))
+                self.stdout.write(self.style.SUCCESS(f"{item.key} = {self._show(item)}"))
             elif action == "reset":
                 item = config.reset(opts["key"], user=self._user(opts["user"]), reason=opts["reason"])
-                self.stdout.write(
-                    self.style.SUCCESS(f"{item.key} [{item.source}] = {json.dumps(item.value, ensure_ascii=False)}")
-                )
+                self.stdout.write(self.style.SUCCESS(f"{item.key} [{item.source}] = {self._show(item)}"))
             elif action == "history":
                 for c in config.history(opts["key"])[: opts["limit"]]:
                     who = c.changed_by.get_username() if c.changed_by else "-"

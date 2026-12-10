@@ -57,13 +57,17 @@ config.reset("IA_LIMIAR")            # volta para env ou padrão
 config.history("IA_LIMIAR")          # QuerySet de SettingChange
 ```
 
+## Segredos
+
+Tokens e senhas com `"secret": "reveal"` (campo de senha com botão *Mostrar*; revelação auditada) ou `"secret": "write_only"` (nunca exibido; só rotação). O valor sai mascarado da REST, do admin, do CLI e do histórico; o código lê normalmente. Detalhes em [docs/configuration.md](docs/configuration.md#segredos).
+
 ## Interfaces
 
 1. **Django admin**: com `django.contrib.admin` instalado, aparece em *Configurações online*.
 2. **REST**: `path("api/settings/", include("django_runtime_settings.urls"))`.
-   1. `GET /` lista; `GET|PUT|DELETE /<chave>/`; `GET /<chave>/history/`; `GET /history/`.
+   1. `GET /` lista; `GET|PUT|DELETE /<chave>/`; `GET /<chave>/history/`; `GET /history/`; `GET /<chave>/reveal/` (segredos `reveal`).
    2. `PUT` recebe `{"value": ..., "reason": "..."}`.
-   3. Permissão: `RUNTIME_SETTINGS_PERMISSION = "meuapp.perms.pode"` (função `(request, action) -> bool`, `action` em `view`/`change`). Padrão: staff com `view_setting`/`change_setting`.
+   3. Permissão: `RUNTIME_SETTINGS_PERMISSION = "meuapp.perms.pode"` (função `(request, action) -> bool`, `action` em `view`/`change`/`reveal`). Padrão: staff com `view_setting`/`change_setting`.
 3. **CLI**: `python manage.py runtime_settings list|get|set|reset|history`.
 
 ## Comparação

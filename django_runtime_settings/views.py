@@ -2,6 +2,9 @@
 
 ``GET /`` lista; ``GET|PUT|PATCH|DELETE /<key>/`` lê, altera e restaura; ``GET /<key>/history/`` e
 ``GET /history/`` mostram o histórico. Corpo do ``PUT``: ``{"value": ..., "reason": "..."}``.
+
+Configurações secretas (``secret``) saem com ``value`` e ``default`` nulos e ``has_value``. Só as do modo ``reveal``
+podem ser lidas por ``GET /<key>/reveal/`` (ação de permissão ``reveal``), e cada leitura fica no histórico.
 """
 
 from __future__ import annotations
@@ -24,13 +27,15 @@ def serialize(item: ResolvedSetting) -> dict[str, Any]:
     d = item.definition
     return {
         "key": item.key,
-        "value": item.value,
+        "value": None if d.is_secret else item.value,
         "source": item.source,
-        "default": item.default,
+        "default": None if d.is_secret else item.default,
         "description": d.description,
         "group": d.group,
         "schema": d.schema,
         "env": d.env,
+        "secret": d.secret,
+        "has_value": item.value not in (None, ""),
     }
 
 
@@ -63,9 +68,10 @@ def _page(request: HttpRequest) -> tuple[int, int]:
 
 class _Base(View):
     action_for_method = {"get": "view", "head": "view", "put": "change", "patch": "change", "delete": "change"}
+    action: str | None = None  # fixa a ação de permissão da view inteira (ex.: ``reveal``)
 
     def dispatch(self, request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponseBase:
-        action = self.action_for_method.get(request.method.lower() if request.method else "", "change")
+        action = self.action or self.action_for_method.get(request.method.lower() if request.method else "", "change")
         if not get_permission()(request, action):
             user = getattr(request, "user", None)
             status = 403 if user is not None and user.is_authenticated else 401
@@ -123,3 +129,17 @@ class SettingHistoryView(_Base):
         qs = config.history(key).select_related("changed_by")
         total = qs.count()
         return JsonResponse({"count": total, "results": [serialize_change(c) for c in qs[offset : offset + limit]]})
+
+
+@method_decorator(csrf_exempt, name="dispatch")
+class SettingRevealView(_Base):
+    action = "reveal"
+
+    def get(self, request: HttpRequest, key: str) -> JsonResponse:
+        if key not in get_definitions():
+            return _error(404, f"Configuração não declarada: {key}")
+        try:
+            item = config.reveal(key, user=getattr(request, "user", None), reason=request.GET.get("reason", ""))
+        except PermissionError as exc:
+            return _error(403, str(exc))
+        return JsonResponse({"key": item.key, "value": item.value, "source": item.source})

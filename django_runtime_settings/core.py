@@ -118,8 +118,8 @@ class RuntimeConfig:
             SettingChange.objects.create(
                 key=key,
                 action=SettingChange.Action.SET,
-                old_value=old,
-                new_value=value,
+                old_value=None if definition.is_secret else old,
+                new_value=None if definition.is_secret else value,
                 changed_by=user_obj,
                 reason=reason,
             )
@@ -132,7 +132,7 @@ class RuntimeConfig:
         """Remove o valor do banco; volta a valer env ou o padrão do código."""
         from .models import Setting, SettingChange
 
-        registry.get_definition(key)
+        definition = registry.get_definition(key)
         user_obj = user if user is not None and getattr(user, "pk", None) is not None else None
         with transaction.atomic():
             old = Setting.objects.filter(key=key).values_list("value", flat=True).first()
@@ -143,12 +143,28 @@ class RuntimeConfig:
                 SettingChange.objects.create(
                     key=key,
                     action=SettingChange.Action.RESET,
-                    old_value=old,
-                    new_value=new,
+                    old_value=None if definition.is_secret else old,
+                    new_value=None if definition.is_secret else new,
                     changed_by=user_obj,
                     reason=reason,
                 )
                 self._after_change(key, old, new, user_obj)
+        return self.resolve(key)
+
+    def reveal(
+        self, key: str, *, user: AbstractBaseUser | AnonymousUser | None = None, reason: str = ""
+    ) -> ResolvedSetting:
+        """Devolve o valor de um segredo ``reveal`` e registra a revelação no histórico.
+
+        Levanta ``PermissionError`` se a configuração não for secreta ou for ``write_only``.
+        """
+        from .models import SettingChange
+
+        definition = registry.get_definition(key)
+        if definition.secret != "reveal":
+            raise PermissionError(f"{key} não pode ser revelada.")
+        user_obj = user if user is not None and getattr(user, "pk", None) is not None else None
+        SettingChange.objects.create(key=key, action=SettingChange.Action.REVEAL, changed_by=user_obj, reason=reason)
         return self.resolve(key)
 
     def history(self, key: str | None = None) -> Any:
