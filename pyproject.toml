@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "django-runtime-settings"
-version = "0.1.0"
+version = "0.2.0"
 description = "Django settings editable at runtime: JSON Schema validation, change history, cache, optional admin and REST API"
 readme = "README.md"
 license = "MIT"

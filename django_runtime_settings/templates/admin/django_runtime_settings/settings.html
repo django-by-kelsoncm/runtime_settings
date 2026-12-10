@@ -26,10 +26,10 @@
         <div class="fieldBox" style="margin:4px 0">
           {{ field.errors }}
           <label for="{{ field.id_for_label }}">{{ field.label }}</label>
-          {% if can_change %}{{ field }}{% else %}<span>{{ field.value }}</span>{% endif %}
+          {% if can_change %}{{ field }}{% elif entry.item.definition.secret %}<span>••••••••</span>{% else %}<span>{{ field.value }}</span>{% endif %}
         </div>
         {% endfor %}
-        <div class="help">Padrão: <code>{{ entry.item.default }}</code>
+        <div class="help">{% if entry.item.definition.secret %}Segredo ({{ entry.item.definition.secret }}){% else %}Padrão: <code>{{ entry.item.default }}</code>{% endif %}
           {% if entry.item.definition.env %} · env <code>{{ entry.item.definition.env }}</code>{% endif %}
           {% if can_change and entry.item.source == "db" %}
           · <button type="submit" form="reset-{{ entry.item.key }}" class="button">Restaurar padrão</button>

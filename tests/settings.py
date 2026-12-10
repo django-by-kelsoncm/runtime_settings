@@ -62,3 +62,9 @@ RUNTIME_SETTINGS = {
     "NOME": {"default": "Sabiá"},
     "LISTA": {"default": ["a", "b"], "schema": {"type": "array", "items": {"type": "string"}}},
 }
+RUNTIME_SETTINGS.update(
+    {
+        "TOKEN": {"default": "", "type": str, "secret": "reveal", "env": "TEST_TOKEN", "group": "Segredos"},
+        "CHAVE": {"default": "", "type": str, "secret": "write_only", "group": "Segredos"},
+    }
+)

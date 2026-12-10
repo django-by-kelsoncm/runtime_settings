@@ -35,6 +35,7 @@ class SettingChange(models.Model):
     class Action(models.TextChoices):
         SET = "set", _("alterado")
         RESET = "reset", _("restaurado")
+        REVEAL = "reveal", _("revelado")
 
     key = models.CharField(_("chave"), max_length=255, db_index=True)
     action = models.CharField(_("ação"), max_length=10, choices=Action.choices, default=Action.SET)

@@ -24,6 +24,7 @@ urlpatterns = [path("api/settings/", include("django_runtime_settings.urls"))]
 | `PUT`/`PATCH` | `/<chave>/` | Corpo `{"value": ..., "reason": "..."}` |
 | `DELETE` | `/<chave>/?reason=...` | Restaura |
 | `GET` | `/<chave>/history/`, `/history/` | `{"count", "results"}`; `?limit=&offset=` |
+| `GET` | `/<chave>/reveal/?reason=...` | Valor de um segredo `reveal`; registra `reveal` no histórico (403 para `write_only` e não secretos) |
 
 Respostas de erro: `{"detail": ...}` com 400 (validação), 401, 403 ou 404.
 As views são isentas de CSRF: proteja-as com autenticação por token/cabeçalho no projeto, via `RUNTIME_SETTINGS_PERMISSION` e middleware próprio.

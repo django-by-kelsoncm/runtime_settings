@@ -9,4 +9,5 @@ urlpatterns = [
     path("history/", views.SettingHistoryView.as_view(), name="history"),
     path("<str:key>/", views.SettingDetailView.as_view(), name="detail"),
     path("<str:key>/history/", views.SettingHistoryView.as_view(), name="key-history"),
+    path("<str:key>/reveal/", views.SettingRevealView.as_view(), name="reveal"),
 ]
